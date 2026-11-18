@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #FFFFFF;
+  color: #212121;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.primary-color {
+  background-color: #1565C0;
+}
+
+.secondary-color {
+  background-color: #009688;
+}
+
+.accent-color {
+  background-color: #F5F5F5;
+}
+
+.table-header {
+  background-color: #1565C0;
+  color: white;
+}
+
+.table-row-even {
+  background-color: #FFFFFF;
+}
+
+.table-row-odd {
+  background-color: #F5F5F5;
+}
+
+.sidebar-transition {
+  transition: all 0.3s ease-in-out;
+}
+
+.card-shadow {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.btn-primary {
+  background-color: #1565C0;
+  color: white;
+}
+
+.btn-primary:hover {
+  background-color: #0D47A1;
+}
+
+.btn-secondary {
+  background-color: #009688;
+  color: white;
+}
+
+.btn-secondary:hover {
+  background-color: #00695C;
+}
+
+.form-input {
+  border: 1px solid #E0E0E0;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+
+.form-input:focus {
+  border-color: #1565C0;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(21, 101, 192, 0.2);
+}
