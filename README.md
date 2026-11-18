@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # GEBOG SIPP
 
 GEBOG SIPP adalah aplikasi Sistem Informasi Pelayanan Publik Kecamatan Gebog. Aplikasi ini membantu warga mengajukan permohonan layanan dan memantau prosesnya, serta membantu petugas mengelola layanan dan permohonan.
@@ -115,3 +116,7 @@ Jalankan test aplikasi dengan:
 ```bash
 php artisan test
 ```
+=======
+# sistem-pelayanan-publik
+Gebog SIPP (Sistem Informasi Pelayanan Publik)
+>>>>>>> 7d89a969757406119e2c187ec67361f2c172b491
