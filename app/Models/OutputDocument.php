@@ -17,6 +17,14 @@ class OutputDocument extends Model
         'tanggal_upload',
     ];
 
+    /** URL aman (lewat pengecekan login & pemilik) untuk membuka file. */
+    protected $appends = ['url'];
+
+    public function getUrlAttribute(): string
+    {
+        return route('files.output', $this);
+    }
+
     /**
      * Mendapatkan permohonan yang terkait dengan dokumen hasil ini.
      */

@@ -2,8 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 
-// AUTHENTICATION (Breeze) & PROFILE
-use App\Http\Controllers\ProfileController;
+// DOKUMEN (bersama admin & warga)
+use App\Http\Controllers\DocumentFileController;
 
 // ADMIN CONTROLLERS
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -28,8 +28,10 @@ use App\Http\Controllers\Warga\ContactController;
 |--------------------------------------------------------------------------
 */
 
-// Halaman utama, langsung arahkan ke login
-Route::get('/', fn () => redirect()->route('login'));
+// Halaman utama (landing page) dengan daftar layanan dari database
+Route::get('/', fn () => view('landing', [
+    'services' => rescue(fn () => \App\Models\Service::orderBy('id')->get(), collect(), false),
+]))->name('home');
 
 // ========================================================================
 // GRUP RUTE UNTUK ADMIN
@@ -60,7 +62,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         // Jadwal Layanan
         Route::get('/schedules', [AdminScheduleController::class, 'index'])->name('schedules.index');
         Route::post('/schedules', [AdminScheduleController::class, 'store'])->name('schedules.store');
-        Route::put('/schedules/{schedule}', [AdminScheduleController::class, 'update'])->name('schedules.update'); // ✅ tambahkan ini
+        Route::put('/schedules/{schedule}', [AdminScheduleController::class, 'update'])->name('schedules.update');
         Route::delete('/schedules/{schedule}', [AdminScheduleController::class, 'destroy'])->name('schedules.destroy');
 
         // Kelola Jenis Layanan
@@ -113,13 +115,13 @@ Route::middleware(['auth', 'role:WARGA'])
     });
 
 // ========================================================================
-// RUTE PROFIL & AUTENTIKASI (Breeze)
+// RUTE BERSAMA (ADMIN & WARGA) & AUTENTIKASI
 // ========================================================================
 Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Dokumen warga (privat): hanya admin atau pemilik permohonan
+    Route::get('/files/application-documents/{document}', [DocumentFileController::class, 'application'])->name('files.application');
+    Route::get('/files/output-documents/{document}', [DocumentFileController::class, 'output'])->name('files.output');
 });
 
-// Autentikasi Breeze
+// Autentikasi: daftar, masuk, keluar
 require __DIR__ . '/auth.php';

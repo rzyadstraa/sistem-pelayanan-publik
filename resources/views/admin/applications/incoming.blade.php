@@ -13,6 +13,9 @@
             </div>
         @endif
 
+        <x-flash-error />
+        <x-wa-notify />
+
         {{-- Kartu Utama --}}
         <div class="bg-white rounded-lg shadow overflow-hidden">
             <div class="p-5 sm:p-6 flex justify-between items-center border-b">
@@ -58,7 +61,7 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         <p class="font-semibold">{{ $app->service->nama }}</p>
-                                        <p class="text-xs">SLA: {{ $app->service->sla_hari }} hari</p>
+                                        <p class="text-xs">SLA: {{ $app->service->sla_hari }} hari kerja</p>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         {{ $app->user->profile->no_wa }}
@@ -167,7 +170,7 @@
                                         <p class="text-xs text-gray-500" x-text="(doc.file_path || '').split('/').pop()"></p>
                                     </div>
                                     <a
-                                        :href="`/${(doc.file_path || '').startsWith('storage/') ? '' : 'storage/'}${doc.file_path}`"
+                                        :href="doc.url"
                                         target="_blank"
                                         class="text-blue-600 hover:underline text-sm font-semibold"
                                     >
@@ -187,7 +190,7 @@
                         <h4 class="text-green-800 font-semibold text-lg mb-1">Konfirmasi Persetujuan</h4>
                         <p class="text-green-800/90">
                             Permohonan akan disetujui dan status berubah menjadi <span class="font-semibold">"Diproses"</span>.
-                            Admin harus membuat jadwal secara manual di menu <span class="font-semibold">"Jadwal Layanan Online"</span>.
+                            Jika perlu konsultasi dengan warga, buat jadwal di menu <span class="font-semibold">"Jadwal Konsultasi"</span> (opsional).
                         </p>
 
                         <div class="mt-4 flex items-center space-x-3">
@@ -226,9 +229,65 @@
             </div>
         </div>
 
-        {{-- Modal Tolak (sesuaikan kebutuhan) --}}
+        {{-- Modal Tolak: alasan wajib (min. 10 karakter) dan akan terlihat oleh warga di riwayat status --}}
         <div x-show="rejectModal" x-transition.opacity @keydown.escape.window="rejectModal = false" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4" x-cloak>
-            {{-- ... isi modal tolak ... --}}
+            <div
+                x-data="{ reason: '' }"
+                x-effect="if (rejectModal) { reason = ''; $nextTick(() => $refs.reason.focus()) }"
+                @click.outside="rejectModal = false"
+                class="bg-white rounded-xl shadow-xl max-w-lg w-full overflow-hidden"
+            >
+                <div class="p-5 flex justify-between items-center border-b">
+                    <h3 class="text-xl font-semibold text-gray-800">Tolak Permohonan</h3>
+                    <button type="button" @click="rejectModal = false" class="text-gray-400 hover:text-gray-600">
+                        <x-heroicon-o-x-mark class="h-6 w-6"/>
+                    </button>
+                </div>
+
+                <form :action="`/admin/applications/${selectedApp.id}/reject`" method="POST">
+                    @csrf
+                    <div class="p-6 space-y-4">
+                        <div class="rounded-lg bg-gray-50 p-3 text-sm">
+                            <p class="text-gray-500">Permohonan</p>
+                            <p class="font-semibold text-gray-800">
+                                <span x-text="selectedApp.service?.nama"></span> &middot;
+                                <span x-text="selectedApp.user?.profile?.nama"></span>
+                            </p>
+                        </div>
+
+                        <div>
+                            <label for="reject-reason" class="block text-sm font-medium text-gray-700">
+                                Alasan penolakan <span class="text-red-500">*</span>
+                            </label>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <template x-for="preset in ['Dokumen pendukung tidak lengkap.', 'Dokumen tidak terbaca atau buram.', 'Data pada dokumen tidak sesuai dengan data pemohon.']" :key="preset">
+                                    <button type="button" @click="reason = preset"
+                                            class="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-100"
+                                            x-text="preset"></button>
+                                </template>
+                            </div>
+                            <textarea id="reject-reason" name="reason" x-ref="reason" x-model="reason" rows="4" required minlength="10"
+                                      class="mt-2 w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+                                      placeholder="Jelaskan apa yang perlu diperbaiki warga..."></textarea>
+                            <p class="mt-1 text-xs" :class="reason.trim().length >= 10 ? 'text-gray-500' : 'text-red-600'">
+                                Minimal 10 karakter (<span x-text="reason.trim().length"></span>/10). Alasan ini akan dilihat warga.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="p-5 flex justify-end space-x-3 bg-gray-50">
+                        <button type="button" @click="rejectModal = false"
+                                class="px-5 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold">
+                            Batal
+                        </button>
+                        <button type="submit" :disabled="reason.trim().length < 10"
+                                class="flex items-center px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed">
+                            <x-heroicon-s-x-mark class="h-5 w-5 mr-2"/>
+                            Tolak Permohonan
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </x-app-layout>

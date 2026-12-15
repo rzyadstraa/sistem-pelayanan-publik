@@ -2,10 +2,8 @@
     <div class="px-6 py-4">
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-                <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
-                    <svg class="w-8 h-8 text-[#1565C0]" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z"/>
-                    </svg>
+                <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center p-1">
+                    <x-application-logo class="w-10 h-10" />
                 </div>
                 <div>
                     <h1 class="text-2xl font-bold">GEBOG SIPP</h1>

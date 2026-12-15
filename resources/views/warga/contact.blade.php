@@ -146,7 +146,7 @@
                         </div>
                         <div>
                             <p class="font-medium text-gray-900">Berapa lama proses layanan?</p>
-                            <p class="text-gray-600">Sesuai SLA masing-masing layanan (1–14 hari)</p>
+                            <p class="text-gray-600">Sesuai SLA masing-masing layanan (1–14 hari kerja)</p>
                         </div>
                         <div>
                             <p class="font-medium text-gray-900">Apakah ada biaya layanan?</p>

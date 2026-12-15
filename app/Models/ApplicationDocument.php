@@ -16,6 +16,14 @@ class ApplicationDocument extends Model
         'file_path',
     ];
 
+    /** URL aman (lewat pengecekan login & pemilik) untuk membuka file. */
+    protected $appends = ['url'];
+
+    public function getUrlAttribute(): string
+    {
+        return route('files.application', $this);
+    }
+
     /**
      * Mendapatkan permohonan yang memiliki dokumen ini.
      */

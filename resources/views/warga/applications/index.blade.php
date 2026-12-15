@@ -25,6 +25,8 @@
             </div>
         @endif
 
+        <x-flash-error />
+
         <div class="bg-white rounded-lg shadow overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="min-w-full">
@@ -42,6 +44,14 @@
                     <tbody class="divide-y divide-gray-200">
                         @forelse ($applications as $app)
                             @php
+                                // Alasan penolakan diambil dari catatan riwayat status terakhir ke DITOLAK
+                                $rejectReason = $app->status === 'DITOLAK'
+                                    ? \Illuminate\Support\Str::after(
+                                        (string) $app->statusHistory->where('to_status', 'DITOLAK')->sortByDesc('tanggal')->first()?->catatan,
+                                        'Alasan: '
+                                      )
+                                    : null;
+
                                 $badge = match($app->status){
                                     'MENUNGGU_VERIFIKASI' => ['Menunggu Verifikasi','bg-yellow-50 text-yellow-700 ring-1 ring-yellow-200'],
                                     'DIPROSES'            => ['Diproses','bg-blue-50 text-blue-600 ring-1 ring-blue-200'],
@@ -59,11 +69,12 @@
                                         'nama'     => $app->service->nama ?? '-',
                                         'sla_hari' => (int) ($app->service->sla_hari ?? 0),
                                     ],
-                                    // dokumen: pakai /storage/<file_path>
+                                    // dokumen: dibuka lewat route privat (cek pemilik)
                                     'documents' => ($app->documents ?? collect())->map(fn($d)=>[
                                         'id' => $d->id,
                                         'nama_dokumen' => $d->nama_dokumen ?? 'Dokumen',
-                                        'file_path'    => $d->file_path, // akan dirangkai jadi /storage/...
+                                        'file_path'    => $d->file_path,
+                                        'url'          => $d->url,
                                     ])->values(),
                                     // riwayat status
                                     'status_history' => ($app->statusHistory ?? collect())
@@ -92,9 +103,12 @@
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {{ $badge[1] }}">
                                         {{ $badge[0] }}
                                     </span>
+                                    @if ($app->status === 'DITOLAK' && $rejectReason)
+                                        <p class="mt-1 max-w-xs whitespace-normal text-xs text-red-600">Alasan: {{ $rejectReason }}</p>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                    {{ (int)($app->service->sla_hari ?? 0) }} hari
+                                    {{ (int)($app->service->sla_hari ?? 0) }} hari kerja
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm">
                                     <button type="button"
@@ -103,6 +117,10 @@
                                             data-app='@json($payload)'>
                                         Detail
                                     </button>
+                                    @if ($app->status === 'DITOLAK')
+                                        <a href="{{ route('warga.applications.create', ['service' => $app->service_id]) }}"
+                                           class="ml-3 font-semibold text-[#1565C0] hover:underline">Ajukan Ulang</a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -174,13 +192,13 @@
                                         <p class="text-xs text-gray-500 break-all">
                                             File:
                                             <a class="text-blue-600 hover:underline"
-                                               :href="doc.file_path ? ('/storage/' + doc.file_path) : '#'"
+                                               :href="doc.url || '#'"
                                                target="_blank"
                                                x-text="(doc.file_path || '').split('/').pop()"></a>
                                         </p>
                                     </div>
                                     <a class="inline-flex items-center px-3 py-2 rounded-md text-sm font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                       :href="doc.file_path ? ('/storage/' + doc.file_path) : '#'"
+                                       :href="doc.url || '#'"
                                        target="_blank">
                                         <x-heroicon-o-arrow-top-right-on-square class="w-5 h-5 mr-1"/>
                                         Buka

@@ -2,8 +2,8 @@
     <div class="p-6 bg-gray-50">
         {{-- Header halaman --}}
         <div class="mb-8">
-            <h1 class="text-3xl font-bold text-gray-900 mb-1">Jadwal Pelayanan Online</h1>
-            <p class="text-gray-600">Jadwal konsultasi dan verifikasi dengan petugas untuk permohonan Anda</p>
+            <h1 class="text-3xl font-bold text-gray-900 mb-1">Jadwal Konsultasi</h1>
+            <p class="text-gray-600">Jadwal konsultasi dengan petugas melalui WhatsApp (bila diperlukan)</p>
         </div>
 
         {{-- Card utama --}}
@@ -32,7 +32,7 @@
                         $whatsAppUrl = "https://wa.me/{$petugasPhoneE164}?text=".urlencode($msg);
 
                         // Badge metode & status
-                        $metode = $schedule->metode === 'WA' ? 'WhatsApp Video Call' : 'Chat Online';
+                        $metode = $schedule->metode === 'WA' ? 'Video Call WhatsApp' : 'Chat WhatsApp';
                         $metodeBadge = $schedule->metode === 'WA'
                             ? 'bg-green-50 text-green-700 ring-1 ring-green-200'
                             : 'bg-blue-50 text-blue-700 ring-1 ring-blue-200';
@@ -84,33 +84,24 @@
                             </div>
                         </div>
 
-                        {{-- Aksi: Hubungi via WA ke nomor petugas --}}
+                        {{-- Aksi: video call & chat sama-sama lewat WhatsApp ke nomor petugas --}}
                         <div class="mt-5">
-                            @if($schedule->metode === 'WA')
-                                <a href="{{ $whatsAppUrl }}" target="_blank"
-                                   class="inline-flex items-center px-4 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">
-                                    <span class="mr-2 inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-700">
-                                        <x-heroicon-o-device-phone-mobile class="w-4 h-4 text-white"/>
-                                    </span>
-                                    Hubungi via WhatsApp
-                                </a>
-                                <p class="mt-2 text-xs text-gray-500">
-                                    Mengarah ke nomor petugas: {{ $petugasPhonePretty }}
-                                </p>
-                            @else
-                                <a href="#"
-                                   class="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white opacity-60 cursor-not-allowed"
-                                   title="Fitur chat online belum tersedia">
-                                    <x-heroicon-o-chat-bubble-left-right class="w-5 h-5 mr-2"/>
-                                    Hubungi via Chat
-                                </a>
-                            @endif
+                            <a href="{{ $whatsAppUrl }}" target="_blank" rel="noopener"
+                               class="inline-flex items-center px-4 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">
+                                <span class="mr-2 inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-700">
+                                    <x-heroicon-o-device-phone-mobile class="w-4 h-4 text-white"/>
+                                </span>
+                                Hubungi via WhatsApp
+                            </a>
+                            <p class="mt-2 text-xs text-gray-500">
+                                Mengarah ke nomor petugas: {{ $petugasPhonePretty }}
+                            </p>
                         </div>
                     </div>
                 @empty
                     <div class="text-center py-10 text-gray-500">
                         <p class="text-lg font-medium">Belum ada jadwal untuk Anda.</p>
-                        <p>Jadwal akan muncul setelah permohonan Anda diverifikasi.</p>
+                        <p>Petugas akan membuat jadwal bila permohonan Anda perlu dikonsultasikan.</p>
                     </div>
                 @endforelse
             </div>
@@ -124,7 +115,8 @@
                 <li>Siapkan dokumen asli untuk proses verifikasi</li>
                 <li>Untuk video call WhatsApp, pastikan koneksi internet stabil</li>
                 <li>Jika berhalangan hadir, hubungi petugas minimal 1 hari sebelumnya</li>
-                <li>Jadwal dibuat secara manual oleh admin setelah permohonan diverifikasi</li>
+                <li>Jadwal konsultasi bersifat opsional dan dibuat petugas bila diperlukan</li>
+                <li>Jadwal otomatis dibatalkan bila permohonan sudah selesai atau ditolak</li>
             </ul>
         </div>
     </div>

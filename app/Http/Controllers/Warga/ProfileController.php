@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Warga;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -23,7 +25,12 @@ class ProfileController extends Controller
         $profile = $user->profile;
 
         $request->validate([
-            'nik' => 'required|digits:16',
+            // NIK dipakai untuk login (tabel users) dan data warga (citizen_profiles): harus unik di keduanya
+            'nik' => [
+                'required', 'digits:16',
+                Rule::unique('users', 'nik')->ignore($user->id),
+                Rule::unique('citizen_profiles', 'nik')->ignore($profile->id),
+            ],
             'nama' => 'required|string|max:255',
             'alamat' => 'required|string',
             'no_wa' => 'required|string|max:20',
@@ -32,25 +39,28 @@ class ProfileController extends Controller
             'new_password' => 'nullable|string|min:6|confirmed',
         ]);
 
-        // Update akun user
-        $user->username = $request->username;
-
-        if ($request->filled('new_password')) {
-            if (!Hash::check($request->current_password, $user->password)) {
-                return back()->withErrors(['current_password' => 'Password saat ini salah']);
-            }
-            $user->password = bcrypt($request->new_password);
+        if ($request->filled('new_password') && ! Hash::check($request->current_password, $user->password)) {
+            return back()->withErrors(['current_password' => 'Password saat ini salah']);
         }
-        $user->save();
 
-        // Update profil warga
-        $profile->update([
-            'nik' => $request->nik,
-            'nama' => $request->nama,
-            'alamat' => $request->alamat,
-            'no_wa' => $request->no_wa,
-        ]);
+        DB::transaction(function () use ($request, $user, $profile) {
+            // Update akun user (NIK ikut diperbarui agar login dengan NIK baru tetap berfungsi)
+            $user->username = $request->username;
+            $user->nik = $request->nik;
+            if ($request->filled('new_password')) {
+                $user->password = Hash::make($request->new_password);
+            }
+            $user->save();
 
-        return redirect()->route('warga.profile.edit')->with('success', 'Profil berhasil diperbarui!');
+            // Update profil warga
+            $profile->update([
+                'nik' => $request->nik,
+                'nama' => $request->nama,
+                'alamat' => $request->alamat,
+                'no_wa' => $request->no_wa,
+            ]);
+        });
+
+        return redirect()->route('warga.profile')->with('success', 'Profil berhasil diperbarui!');
     }
 }

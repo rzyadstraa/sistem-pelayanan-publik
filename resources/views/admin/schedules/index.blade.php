@@ -5,8 +5,8 @@
         class="p-6 bg-gray-50"
     >
         <div class="mb-8">
-            <h1 class="text-3xl font-bold text-gray-900 mb-2">Jadwal Layanan Online</h1>
-            <p class="text-gray-600">Kelola jadwal konsultasi dan verifikasi dengan warga</p>
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">Jadwal Konsultasi</h1>
+            <p class="text-gray-600">Jadwalkan konsultasi via WhatsApp untuk permohonan yang masih berjalan (opsional)</p>
         </div>
 
         {{-- Ringkasan (4 kartu) --}}
@@ -40,7 +40,7 @@
                     <x-dynamic-component :component="'heroicon-o-chat-bubble-left-right'" class="w-6 h-6"/>
                 </div>
                 <div class="ml-4">
-                    <p class="text-sm text-gray-600">Chat Online</p>
+                    <p class="text-sm text-gray-600">Chat WhatsApp</p>
                     <p class="text-2xl font-bold text-gray-900">{{ $chatCount }}</p>
                 </div>
             </div>
@@ -59,6 +59,11 @@
         @if (session('success'))
             <div class="mb-6 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded">
                 <p class="font-medium">{{ session('success') }}</p>
+            </div>
+        @endif
+        @if (session('error'))
+            <div class="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+                <p class="font-medium">{{ session('error') }}</p>
             </div>
         @endif
         @if ($errors->any())
@@ -110,7 +115,7 @@
                                 <td class="px-6 py-4 text-sm">
                                     <span class="px-2 py-1 rounded-full text-xs font-semibold 
                                         {{ $schedule->metode === 'WA' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800' }}">
-                                        {{ $schedule->metode === 'WA' ? 'WhatsApp' : 'Chat Online' }}
+                                        {{ $schedule->metode === 'WA' ? 'Video Call WA' : 'Chat WA' }}
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 text-sm">
@@ -176,32 +181,24 @@
                     <div>
                         <label class="block text-sm">Permohonan</label>
                         <select name="application_id" required class="form-input w-full">
-                            <option value="">Pilih permohonan yang sudah diverifikasi</option>
+                            <option value="">Pilih permohonan yang masih berjalan</option>
                             @foreach ($unscheduledApplications as $app)
                                 <option value="{{ $app->id }}">
                                     {{ $app->user->profile->nama }} - {{ $app->service->nama }}
-                                    ({{ \Carbon\Carbon::parse($app->tanggal)->isoFormat('D MMM YYYY') }})
+                                    ({{ \Carbon\Carbon::parse($app->tanggal)->isoFormat('D MMM YYYY') }}, {{ $app->status === 'DIPROSES' ? 'Diproses' : 'Menunggu verifikasi' }})
                                 </option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="block text-sm">Tanggal & Waktu</label>
-                        <input type="datetime-local" name="tanggal_waktu" required class="form-input w-full">
+                        <input type="datetime-local" name="tanggal_waktu" required min="{{ now()->format('Y-m-d\TH:i') }}" class="form-input w-full">
                     </div>
                     <div>
                         <label class="block text-sm">Metode</label>
                         <select name="metode" required class="form-input w-full">
-                            <option value="WA">WhatsApp Video Call</option>
-                            <option value="Chat">Chat Online</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm">Status</label>
-                        <select name="status" required class="form-input w-full">
-                            <option value="TERJADWAL">TERJADWAL</option>
-                            <option value="SELESAI">SELESAI</option>
-                            <option value="DIBATALKAN">DIBATALKAN</option>
+                            <option value="WA">Video Call WhatsApp</option>
+                            <option value="Chat">Chat WhatsApp</option>
                         </select>
                     </div>
                     <div class="flex justify-end space-x-3 pt-4">

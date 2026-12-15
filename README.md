@@ -1,29 +1,53 @@
-<<<<<<< HEAD
 # GEBOG SIPP
 
-GEBOG SIPP adalah aplikasi Sistem Informasi Pelayanan Publik Kecamatan Gebog. Aplikasi ini membantu warga mengajukan permohonan layanan dan memantau prosesnya, serta membantu petugas mengelola layanan dan permohonan.
+**Sistem Informasi Pelayanan Publik Kecamatan Gebog, Kabupaten Kudus.** Warga mengajukan permohonan layanan administrasi (KTP, KK, SKTM, dan lainnya) secara online, memantau statusnya, lalu mengunduh dokumen hasil. Petugas kecamatan memverifikasi, memproses, dan memantau ketepatan waktu layanan (SLA) dari satu dashboard.
+
+Dibuat sebagai proyek Praktik Kerja Lapangan (PKL).
+
+## Alur permohonan
+
+```
+Warga daftar (NIK) ─► Ajukan permohonan + dokumen pendukung (wajib) ─► MENUNGGU_VERIFIKASI
+                                                                           │
+                       Petugas memeriksa dokumen ──────────────────────────┤
+                                                                           ├─► DITOLAK + alasan ─► warga "Ajukan Ulang"
+                                                                           └─► DIPROSES (SLA mulai dihitung)
+                                                                                  │
+                       Petugas unggah dokumen hasil + nomor surat ────────────────┘
+                                                                                  ▼
+                                                    SELESAI ─► warga unduh dokumen ─► warga beri ulasan
+```
+
+- Status hanya bisa berpindah sesuai alur di atas. Setiap perubahan dicatat di riwayat status dan dikunci di database, sehingga klik ganda tidak membuat data ganda.
+- Permohonan baru bisa **SELESAI** bersamaan dengan diunggahnya dokumen hasil, jadi warga tidak pernah melihat status selesai tanpa dokumen.
+- Setelah mengubah status, petugas mendapat tombol **Kabari via WhatsApp** berisi pesan yang sudah disiapkan untuk warga.
+- **Jadwal konsultasi** (video call atau chat WhatsApp) bersifat opsional untuk permohonan yang masih berjalan, dan otomatis dibatalkan bila permohonan selesai atau ditolak.
 
 ## Fitur
 
 ### Warga
 
 - Mendaftar dan masuk menggunakan username atau NIK.
-- Mengelola profil.
-- Mengajukan permohonan layanan dan mengunggah dokumen pendukung.
-- Melihat riwayat, status, dan jadwal permohonan.
-- Mengunduh atau melihat dokumen hasil layanan.
+- Mengajukan permohonan dengan minimal satu dokumen pendukung (PDF/JPG/PNG).
+- Memantau status, riwayat, alasan penolakan, dan jadwal konsultasi.
+- Mengajukan ulang permohonan yang ditolak dengan layanan yang sudah terpilih.
+- Melihat dan mengunduh dokumen hasil layanan.
 - Memberikan ulasan untuk permohonan yang sudah selesai.
+- Mengelola profil (NIK, nama, alamat, nomor WhatsApp, password).
 
-### Admin/petugas
+### Petugas (admin)
 
-- Melihat ringkasan permohonan.
-- Memverifikasi permohonan, menyetujui atau menolak dengan alasan, dan menyelesaikan proses.
-- Mengelola jenis layanan dan target waktu layanan (SLA).
-- Membuat dan mengelola jadwal.
-- Mengunggah dokumen hasil layanan.
-- Melihat ulasan warga dan mengelola profil petugas.
+- Dashboard ringkasan permohonan.
+- Verifikasi permohonan: setujui, atau tolak dengan alasan yang terlihat oleh warga.
+- Proses permohonan dengan penanda SLA (**hari kerja** sejak disetujui) dan checklist proses.
+- Menyelesaikan permohonan sekaligus mengunggah dokumen hasil; dokumen tambahan bisa diunggah kemudian.
+- Mengelola jenis layanan dan target waktunya (SLA).
+- Mengelola jadwal konsultasi, melihat ulasan warga, dan mengelola profil petugas.
 
-Status permohonan yang digunakan: `MENUNGGU_VERIFIKASI`, `DIPROSES`, `SELESAI`, dan `DITOLAK`.
+### Keamanan data
+
+- Dokumen warga (dokumen pendukung dan hasil) disimpan di penyimpanan privat dan hanya bisa dibuka oleh petugas atau warga pemilik permohonan.
+- Akses halaman dibatasi per peran (`ADMIN` / `WARGA`).
 
 ## Teknologi
 
@@ -91,13 +115,19 @@ Jalankan perintah berikut dari folder proyek.
    npm install
    ```
 
+   Dokumen warga (dokumen pendukung dan hasil layanan) disimpan privat di `storage/app/private` dan hanya bisa dibuka oleh admin atau warga pemilik permohonan. Jika database Anda berisi data lama yang filenya masih di `storage/app/public`, pindahkan sekali dengan:
+
+   ```bash
+   php artisan documents:make-private
+   ```
+
 7. Jalankan aplikasi:
 
    ```bash
-   php artisan serve
+   npm run dev
    ```
 
-   Buka `http://127.0.0.1:8000`. Untuk pengembangan frontend dengan hot reload, jalankan `npm run dev` di terminal terpisah. Untuk membuat asset production, jalankan `npm run build`.
+   Perintah ini menjalankan server Laravel dan Vite (hot reload) sekaligus dalam satu terminal. Buka `http://127.0.0.1:8000`, lalu tekan `Ctrl+C` untuk menghentikan keduanya. Untuk menjalankan Vite saja, gunakan `npm run vite`. Untuk membuat asset production, jalankan `npm run build`.
 
 ## Akun awal
 
@@ -116,7 +146,5 @@ Jalankan test aplikasi dengan:
 ```bash
 php artisan test
 ```
-=======
-# sistem-pelayanan-publik
-Gebog SIPP (Sistem Informasi Pelayanan Publik)
->>>>>>> 7d89a969757406119e2c187ec67361f2c172b491
+
+Test memakai SQLite in-memory, jadi tidak menyentuh database MySQL lokal. Cakupannya meliputi login dengan username/NIK, pendaftaran warga, alur status permohonan (termasuk perpindahan status yang tidak sah), dokumen wajib, perhitungan SLA hari kerja, akses dokumen privat, jadwal konsultasi, dan sinkronisasi NIK di profil.

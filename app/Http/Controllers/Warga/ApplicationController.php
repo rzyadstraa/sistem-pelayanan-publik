@@ -7,7 +7,7 @@ use App\Models\Application;
 use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Support\DocumentStorage;
 
 class ApplicationController extends Controller
 {
@@ -16,7 +16,10 @@ class ApplicationController extends Controller
      */
     public function index()
     {
-        $applications = Auth::user()->applications()->with('service')->latest('tanggal')->paginate(10);
+        $applications = Auth::user()->applications()
+            ->with(['service', 'documents', 'statusHistory'])
+            ->latest('tanggal')
+            ->paginate(10);
         return view('warga.applications.index', compact('applications'));
     }
 
@@ -39,9 +42,13 @@ class ApplicationController extends Controller
             abort(403);
         }
         if ($application->status !== 'MENUNGGU_VERIFIKASI') {
-            return back()->with('success', 'Permohonan tidak bisa dihapus karena sudah diproses.');
+            return back()->with('error', 'Permohonan tidak bisa dihapus karena sudah diproses.');
         }
-        // hapus dokumen2 kalau perlu
+
+        // Hapus juga file dokumen pendukungnya dari storage
+        foreach ($application->documents as $document) {
+            DocumentStorage::delete($document->file_path);
+        }
         $application->delete();
         return redirect()->route('warga.applications.index')->with('success', 'Permohonan berhasil dihapus.');
     }
@@ -49,10 +56,14 @@ class ApplicationController extends Controller
     /**
      * Menampilkan form untuk mengajukan permohonan baru.
      */
-    public function create()
+    public function create(Request $request)
     {
         $services = Service::orderBy('nama')->get();
-        return view('warga.applications.create', compact('services'));
+
+        // "Ajukan Ulang" dari permohonan yang ditolak: layanan langsung terpilih
+        $selectedServiceId = $request->integer('service') ?: null;
+
+        return view('warga.applications.create', compact('services', 'selectedServiceId'));
     }
 
     /**
@@ -60,10 +71,19 @@ class ApplicationController extends Controller
      */
     public function store(Request $request)
     {
+        // Minimal satu dokumen pendukung, dan setiap baris dokumen harus lengkap (nama + file)
         $request->validate([
             'service_id' => 'required|exists:services,id',
-            'documents.*.nama_dokumen' => 'nullable|string',
-            'documents.*.file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'documents' => 'required|array|min:1',
+            'documents.*.nama_dokumen' => 'required|string|max:255',
+            'documents.*.file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ], [
+            'documents.required' => 'Unggah minimal satu dokumen pendukung.',
+            'documents.min' => 'Unggah minimal satu dokumen pendukung.',
+            'documents.*.nama_dokumen.required' => 'Nama dokumen wajib diisi.',
+            'documents.*.file.required' => 'File dokumen wajib dipilih.',
+            'documents.*.file.mimes' => 'File dokumen harus berupa PDF, JPG, atau PNG.',
+            'documents.*.file.max' => 'Ukuran file dokumen maksimal 5 MB.',
         ]);
 
         $application = Application::create([
@@ -73,16 +93,11 @@ class ApplicationController extends Controller
             'tanggal' => now(),
         ]);
 
-        if ($request->has('documents')) {
-            foreach ($request->documents as $doc) {
-                if (isset($doc['file']) && isset($doc['nama_dokumen'])) {
-                    $filePath = $doc['file']->store('documents/' . $application->id, 'public');
-                    $application->documents()->create([
-                        'nama_dokumen' => $doc['nama_dokumen'],
-                        'file_path' => $filePath,
-                    ]);
-                }
-            }
+        foreach ($request->documents as $doc) {
+            $application->documents()->create([
+                'nama_dokumen' => $doc['nama_dokumen'],
+                'file_path'    => $doc['file']->store('documents/' . $application->id, DocumentStorage::DISK),
+            ]);
         }
 
         $application->statusHistory()->create([

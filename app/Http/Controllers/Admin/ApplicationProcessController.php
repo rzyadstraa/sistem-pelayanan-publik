@@ -7,7 +7,6 @@ use App\Models\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class ApplicationProcessController extends Controller
 {
@@ -24,31 +23,13 @@ class ApplicationProcessController extends Controller
     public function processing()
     {
         $applications = Application::where('status', 'DIPROSES')
-            ->with(['user.profile', 'service'])
-            ->addSelect([
-                'first_processed_at' => DB::table('status_history') // ✅ pakai singular
-                    ->selectRaw('MIN(tanggal)')
-                    ->whereColumn('status_history.application_id', 'applications.id')
-                    ->where('to_status', 'DIPROSES')
-            ])
+            ->with(['user.profile', 'service', 'statusHistory'])
             ->oldest('tanggal')
             ->get()
-            ->map(function ($app) {
-                $startAt = $app->first_processed_at ?? $app->tanggal;
-
-                $mulai = Carbon::parse($startAt)->startOfDay();
-                $today = now()->startOfDay();
-                $hariBerlalu = max(0, $mulai->diffInDays($today, false));
-
-                $slaLimit = (int) ($app->service->sla_hari ?? 0);
-                $terlambat = $hariBerlalu > $slaLimit;
-
-                $app->hari_berlalu = $hariBerlalu;
-                $app->sla_limit = $slaLimit;
-                $app->sla_status = $terlambat ? 'Terlambat' : 'Tepat Waktu';
-                $app->sla_color = $terlambat ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
-
-                return $app;
+            ->each(function (Application $app) {
+                // Satu perhitungan SLA (hari kerja sejak disetujui) untuk tabel & modal
+                $app->setAttribute('sla', $app->slaSummary());
+                $app->unsetRelation('statusHistory');
             });
 
         return view('admin.applications.processing', compact('applications'));
@@ -56,48 +37,103 @@ class ApplicationProcessController extends Controller
 
     public function approve(Application $application)
     {
-        $application->update(['status' => 'DIPROSES']);
+        $ok = $this->changeStatus($application, 'MENUNGGU_VERIFIKASI', 'DIPROSES', 'Permohonan disetujui dan mulai diproses');
 
-        $application->statusHistory()->create([
-            'from_status' => 'MENUNGGU_VERIFIKASI',
-            'to_status'   => 'DIPROSES',
-            'catatan'     => 'Permohonan disetujui dan mulai diproses',
-            'changed_by'  => Auth::id(),
-            'tanggal'     => now(),
-        ]);
-
-        return back()->with('success', 'Permohonan berhasil disetujui.');
+        return $ok
+            ? $this->done($application, 'Permohonan berhasil disetujui dan mulai diproses.')
+            : $this->invalidTransition($application, 'disetujui');
     }
 
     public function reject(Request $request, Application $application)
     {
         $request->validate(['reason' => 'required|string|min:10']);
 
-        $application->update(['status' => 'DITOLAK']);
+        $ok = $this->changeStatus($application, 'MENUNGGU_VERIFIKASI', 'DITOLAK', 'Permohonan ditolak. Alasan: ' . $request->reason);
 
-        $application->statusHistory()->create([
-            'from_status' => 'MENUNGGU_VERIFIKASI',
-            'to_status'   => 'DITOLAK',
-            'catatan'     => 'Permohonan ditolak. Alasan: ' . $request->reason,
-            'changed_by'  => Auth::id(),
-            'tanggal'     => now(),
-        ]);
-
-        return back()->with('success', 'Permohonan telah ditolak.');
+        return $ok
+            ? $this->done($application, 'Permohonan telah ditolak.', $request->reason)
+            : $this->invalidTransition($application, 'ditolak');
     }
 
-    public function complete(Application $application)
+    /**
+     * Menyelesaikan permohonan. Dokumen hasil wajib diunggah sekaligus,
+     * agar warga tidak melihat status SELESAI tanpa dokumen yang bisa diunduh.
+     */
+    public function complete(Request $request, Application $application)
     {
-        $application->update(['status' => 'SELESAI']);
-
-        $application->statusHistory()->create([
-            'from_status' => 'DIPROSES',
-            'to_status'   => 'SELESAI',
-            'catatan'     => 'Permohonan selesai diproses',
-            'changed_by'  => Auth::id(),
-            'tanggal'     => now(),
+        $request->validate([
+            'nomor_surat' => 'required|string|max:255',
+            'file'        => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ], [
+            'file.required' => 'Dokumen hasil layanan wajib diunggah sebelum permohonan diselesaikan.',
         ]);
 
-        return back()->with('success', 'Proses permohonan berhasil diselesaikan.');
+        $ok = $this->changeStatus(
+            $application,
+            'DIPROSES',
+            'SELESAI',
+            'Permohonan selesai. Dokumen hasil diunggah: ' . $request->nomor_surat,
+            fn (Application $locked) => $locked->attachOutputDocument($request->file('file'), $request->nomor_surat),
+        );
+
+        return $ok
+            ? $this->done($application, 'Permohonan selesai dan dokumen hasil sudah tersedia untuk warga.')
+            : $this->invalidTransition($application, 'diselesaikan');
+    }
+
+    /** Pesan sukses + tautan WhatsApp agar petugas bisa langsung mengabari warga. */
+    private function done(Application $application, string $message, ?string $alasan = null)
+    {
+        $application->refresh()->load('user.profile', 'service');
+
+        return back()
+            ->with('success', $message)
+            ->with('wa_notify', $application->citizenWhatsappUrl($alasan));
+    }
+
+    /**
+     * Ubah status hanya jika status saat ini sama dengan $from.
+     * Baris dikunci selama transaksi agar dua klik bersamaan tidak sama-sama lolos.
+     */
+    private function changeStatus(Application $application, string $from, string $to, string $catatan, ?\Closure $beforeUpdate = null): bool
+    {
+        return DB::transaction(function () use ($application, $from, $to, $catatan, $beforeUpdate) {
+            $locked = Application::whereKey($application->id)->lockForUpdate()->first();
+
+            if (! $locked || $locked->status !== $from) {
+                return false;
+            }
+
+            if ($beforeUpdate) {
+                $beforeUpdate($locked);
+            }
+
+            $locked->update(['status' => $to]);
+
+            $locked->statusHistory()->create([
+                'from_status' => $from,
+                'to_status'   => $to,
+                'catatan'     => $catatan,
+                'changed_by'  => Auth::id(),
+                'tanggal'     => now(),
+            ]);
+
+            // Permohonan sudah tidak berjalan: batalkan jadwal konsultasi yang belum terlaksana
+            if (! in_array($to, Application::ACTIVE_STATUSES, true)) {
+                $locked->schedule()
+                    ->where('status', 'TERJADWAL')
+                    ->where('tanggal_waktu', '>', now())
+                    ->update(['status' => 'DIBATALKAN']);
+            }
+
+            return true;
+        });
+    }
+
+    private function invalidTransition(Application $application, string $aksi)
+    {
+        $status = str_replace('_', ' ', $application->fresh()->status ?? '-');
+
+        return back()->with('error', "Permohonan tidak bisa {$aksi} karena statusnya sekarang {$status}.");
     }
 }

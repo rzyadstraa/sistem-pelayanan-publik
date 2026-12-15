@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\OutputDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Support\DocumentStorage;
+use Illuminate\Support\Str;
 
 class DownloadController extends Controller
 {
@@ -33,28 +34,19 @@ class DownloadController extends Controller
         // Pastikan pemilik dokumen
         abort_if($document->application->user_id !== Auth::id(), 403);
 
-        $path = $document->file_path;                       // kolom path di DB
-        $disk = Storage::disk('public');                    // sesuaikan bila pakai disk lain
+        $path = $document->file_path;
+        $disk = DocumentStorage::diskFor($path);            // disk privat, atau disk lama (public)
 
-        if (! $disk->exists($path)) {
+        if ($disk === null) {
             return back()->with('error', 'File tidak ditemukan.');
         }
 
         $ext      = pathinfo($path, PATHINFO_EXTENSION);
-        $fileName = ($document->nomor_surat ?: 'dokumen').($ext ? ".{$ext}" : '');
-        $mime     = $disk->mimeType($path) ?? 'application/octet-stream';
+        $fileName = Str::slug($document->nomor_surat ?: 'dokumen').($ext ? ".{$ext}" : '');
 
         // === PREVIEW ===
         if ($request->boolean('preview')) {
-            // Ambil absolute path untuk local/public disk
-            $absolutePath = method_exists($disk, 'path')
-                ? $disk->path($path)                     // public disk (local driver)
-                : storage_path('app/public/'.$path);     // fallback
-
-            return response()->file($absolutePath, [
-                'Content-Type'        => $mime,
-                'Content-Disposition' => 'inline; filename="'.$fileName.'"',
-            ]);
+            return $disk->response($path, $fileName, [], 'inline');
         }
 
         // === DOWNLOAD ===

@@ -7,7 +7,7 @@ use App\Models\Application;
 use App\Models\OutputDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Support\DocumentStorage;
 
 class UploadController extends Controller
 {
@@ -32,22 +32,18 @@ class UploadController extends Controller
         $request->validate([
             'application_id' => 'required|exists:applications,id',
             'nomor_surat' => 'required|string|max:255',
-            'nama_dokumen' => 'nullable|string|max:255',
             'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240', // Maksimal 10MB
         ]);
 
         $application = Application::findOrFail($request->application_id);
 
-        $file = $request->file('file');
-        $filePath = $file->store('outputs/' . $application->id, 'public');
+        // Halaman ini untuk menambah dokumen pada permohonan yang sudah SELESAI.
+        // Dokumen pertama diunggah lewat tombol "Selesaikan Proses".
+        if ($application->status !== 'SELESAI') {
+            return back()->with('error', 'Dokumen hasil hanya bisa ditambahkan pada permohonan yang sudah selesai.');
+        }
 
-        $application->outputDocuments()->create([
-            'nomor_surat'   => $request->nomor_surat,
-            'nama_dokumen'  => $request->nama_dokumen ?? pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
-            'original_name' => $file->getClientOriginalName(),
-            'file_path'     => $filePath,
-            'tanggal_upload'=> now(),
-        ]);
+        $application->attachOutputDocument($request->file('file'), $request->nomor_surat);
 
         $application->statusHistory()->create([
             'changed_by'   => Auth::id(),
@@ -65,9 +61,12 @@ class UploadController extends Controller
      */
     public function destroy(OutputDocument $doc)
     {
-        if ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
-            Storage::disk('public')->delete($doc->file_path);
+        // Permohonan SELESAI harus selalu punya minimal satu dokumen hasil.
+        if ($doc->application->outputDocuments()->count() <= 1) {
+            return back()->with('error', 'Ini satu-satunya dokumen hasil. Unggah dokumen pengganti dulu, baru hapus yang salah.');
         }
+
+        DocumentStorage::delete($doc->file_path);
 
         $doc->delete();
 

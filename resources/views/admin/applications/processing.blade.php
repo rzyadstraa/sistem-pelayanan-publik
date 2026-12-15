@@ -8,15 +8,13 @@
             checklistItems: ['Verifikasi dokumen warga','Proses administrasi internal','Persiapan dokumen output','Review dan tanda tangan'],
             checkedItems: [],
             openDetail(app){ this.selectedApp = app; this.checkedItems = []; this.detailModal = true; },
+            // SLA dihitung di server (hari kerja sejak disetujui), sama dengan yang tampil di tabel
             slaInfo(){
-                const sla = Number(this.selectedApp?.service?.sla_hari ?? 0);
-                const start = this.selectedApp?.tanggal ? new Date(this.selectedApp.tanggal) : null;
-                if(!start) return {text:'-', cls:'bg-gray-100 text-gray-800'};
-                const today = new Date();
-                const ms = today.setHours(0,0,0,0) - new Date(start.setHours(0,0,0,0));
-                const days = Math.max(0, Math.floor(ms/86400000));
-                const late = days > sla;
-                return { text: late ? 'Terlambat' : 'Tepat Waktu', cls: late ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800' };
+                const sla = this.selectedApp?.sla;
+                if(!sla) return {text:'-', cls:'bg-gray-100 text-gray-800'};
+                return sla.terlambat
+                    ? { text: `Terlambat (${sla.hari_berlalu}/${sla.batas} hari kerja)`, cls: 'bg-red-100 text-red-800' }
+                    : { text: `Tepat Waktu (${sla.hari_berlalu}/${sla.batas} hari kerja)`, cls: 'bg-green-100 text-green-800' };
             }
         }"
         class="p-6 sm:p-10 bg-gray-50"
@@ -33,6 +31,9 @@
                 <p>{{ session('success') }}</p>
             </div>
         @endif
+
+        <x-flash-error />
+        <x-wa-notify />
 
         {{-- Kartu Utama --}}
         <div class="bg-white rounded-lg shadow overflow-hidden">
@@ -61,28 +62,24 @@
                                 <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Nama warga</th>
                                 <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Jenis layanan</th>
                                 <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Status SLA</th>
-                                <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Hari berlalu</th>
+                                <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Hari kerja berlalu</th>
                                 <th class="px-6 py-2.5 text-left text-xs font-semibold tracking-wide">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             @forelse ($applications as $app)
                                 @php
-                                    $startAt = $app->tanggal; // bisa diganti tanggal mulai status "DIPROSES" jika ada
-                                    $mulai   = \Carbon\Carbon::parse($startAt)->startOfDay();
-                                    $today   = now()->startOfDay();
-                                    $hariBerlalu = max(0, $mulai->diffInDays($today, false)); // signed + clamp
-                                    $slaLimit = (int) ($app->service->sla_hari ?? 0);
-                                    $isLate   = $hariBerlalu > $slaLimit;
-                                    $slaStatus = $isLate ? 'Terlambat' : 'Tepat Waktu';
-                                    $slaColor  = $isLate ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
+                                    // Dihitung di Application::slaSummary() (hari kerja sejak disetujui)
+                                    $sla       = $app->sla;
+                                    $slaStatus = $sla['terlambat'] ? 'Terlambat' : 'Tepat Waktu';
+                                    $slaColor  = $sla['terlambat'] ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
                                 @endphp
                                 <tr>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm">{{ $mulai->format('d/m/Y') }}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">{{ \Carbon\Carbon::parse($sla['mulai'])->format('d/m/Y') }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-800">{{ $app->user->profile->nama }}</td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         <p class="font-semibold">{{ $app->service->nama }}</p>
-                                        <p class="text-xs">SLA: {{ $slaLimit }} hari</p>
+                                        <p class="text-xs">SLA: {{ $sla['batas'] }} hari kerja</p>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold {{ $slaColor }}">
@@ -90,12 +87,12 @@
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                        {{ $hariBerlalu }} / {{ $slaLimit }} hari
+                                        {{ $sla['hari_berlalu'] }} / {{ $sla['batas'] }} hari kerja
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm">
                                         <button
                                             type="button"
-                                            @click="openDetail(@js($app->load('user.profile','service')))"
+                                            @click="openDetail(@js($app))"
                                             class="font-semibold text-blue-600 hover:text-blue-800"
                                         >
                                             Detail & Proses
@@ -119,7 +116,7 @@
             class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4"
             x-cloak
         >
-            <div @click.outside="detailModal = false" class="bg-white rounded-lg shadow-xl max-w-3xl w-full">
+            <div @click.outside="detailModal = false" class="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
                 <div class="p-5 border-b flex justify-between items-center">
                     <h3 class="text-xl font-semibold text-gray-800">Proses Permohonan</h3>
                     <button type="button" class="text-gray-400 hover:text-gray-600" @click="detailModal=false">
@@ -143,7 +140,7 @@
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Tanggal Mulai Proses</label>
-                            <p class="text-gray-900 text-base" x-text="selectedApp.tanggal ? new Date(selectedApp.tanggal).toLocaleDateString('id-ID') : '-'"></p>
+                            <p class="text-gray-900 text-base" x-text="selectedApp.sla?.mulai ? new Date(selectedApp.sla.mulai).toLocaleDateString('id-ID') : '-'"></p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Alamat</label>
@@ -170,19 +167,36 @@
                     </div>
                 </div>
 
-                <div class="p-6 bg-gray-50 flex justify-center">
-                    <form :action="`/admin/applications/${selectedApp.id}/complete`" method="POST">
-                        @csrf
+                {{-- Selesaikan = unggah dokumen hasil sekaligus, agar warga langsung bisa mengunduh --}}
+                <form :action="`/admin/applications/${selectedApp.id}/complete`" method="POST" enctype="multipart/form-data"
+                      class="p-6 bg-gray-50 space-y-4 rounded-b-lg">
+                    @csrf
+                    <h4 class="font-medium text-gray-800">Dokumen Hasil Layanan</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nomor surat / dokumen <span class="text-red-500">*</span></label>
+                            <input type="text" name="nomor_surat" required
+                                   class="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-[#1565C0] focus:ring-[#1565C0]"
+                                   placeholder="Contoh: 470/001/2025">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">File hasil (PDF/JPG/PNG, maks 10MB) <span class="text-red-500">*</span></label>
+                            <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png"
+                                   class="mt-1 block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#1565C0] hover:file:bg-blue-100">
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-center gap-2 pt-2">
                         <button
                             type="submit"
                             class="flex items-center bg-teal-500 hover:bg-teal-600 text-white font-bold px-8 py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             :disabled="checkedItems.length < checklistItems.length"
                         >
                             <x-heroicon-s-check-badge class="h-6 w-6 mr-2"/>
-                            Selesaikan Proses
+                            Selesaikan &amp; Kirim ke Warga
                         </button>
-                    </form>
-                </div>
+                        <p class="text-xs text-gray-500" x-show="checkedItems.length < checklistItems.length">Centang semua checklist untuk menyelesaikan.</p>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

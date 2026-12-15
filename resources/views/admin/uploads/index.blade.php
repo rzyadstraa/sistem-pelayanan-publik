@@ -16,6 +16,8 @@
             </div>
         @endif
 
+        <x-flash-error />
+
         {{-- Kartu Tabel --}}
         <div class="bg-white rounded-2xl shadow overflow-hidden">
             <div class="px-6 py-4 flex items-center justify-between">
@@ -153,7 +155,7 @@
                                         </p>
                                     </div>
                                     <div class="flex items-center gap-3">
-                                        <a :href="doc.file_path ? (`/storage/` + doc.file_path) : '#'"
+                                        <a :href="doc.url || '#'"
                                            target="_blank"
                                            class="inline-flex items-center font-semibold text-green-700 hover:underline">
                                             <x-heroicon-o-arrow-top-right-on-square class="h-5 w-5 mr-1"/>
@@ -175,13 +177,6 @@
 
                         {{-- Form Upload --}}
                         <div class="p-6 space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Nama dokumen</label>
-                                <input type="text" name="nama_dokumen"
-                                       class="mt-1 w-full rounded-md border-gray-300 shadow-sm focus:border-[#1565C0] focus:ring-[#1565C0]"
-                                       placeholder="Contoh: KTP a.n. Rizky 2025">
-                            </div>
-
                             <div>
                                 <label class="block text-sm font-medium text-gray-700">Nomor surat / dokumen <span class="text-red-500">*</span></label>
                                 <input type="text" name="nomor_surat" required

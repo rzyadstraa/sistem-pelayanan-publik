@@ -4,7 +4,7 @@
         ['label' => 'Dashboard', 'icon' => 'home', 'route' => 'warga.dashboard'],
         ['label' => 'Ajukan Permohonan', 'icon' => 'document-plus', 'route' => 'warga.applications.create'],
         ['label' => 'Riwayat Permohonan', 'icon' => 'clipboard-document-list', 'route' => 'warga.applications.index'],
-        ['label' => 'Jadwal Pelayanan Online', 'icon' => 'calendar', 'route' => 'warga.schedules.index'], // was calendar-days
+        ['label' => 'Jadwal Konsultasi', 'icon' => 'calendar', 'route' => 'warga.schedules.index'], // was calendar-days
         ['label' => 'Download Hasil Layanan', 'icon' => 'arrow-down-tray', 'route' => 'warga.downloads.index'],
         ['label' => 'Contact', 'icon' => 'phone', 'route' => 'warga.contact'],
         ['label' => 'Beri Ulasan', 'icon' => 'star', 'route' => 'warga.reviews.index'],
@@ -18,7 +18,7 @@
         ['label' => 'Upload Hasil Layanan', 'icon' => 'arrow-up-tray', 'route' => 'admin.uploads.index'],
         ['label' => 'Ulasan Warga', 'icon' => 'star', 'route' => 'admin.reviews.index'],
         ['label' => 'Kelola Jenis Layanan', 'icon' => 'wrench-screwdriver', 'route' => 'admin.services.index'],
-        ['label' => 'Jadwal Layanan Online', 'icon' => 'calendar', 'route' => 'admin.schedules.index'], // was calendar-days
+        ['label' => 'Jadwal Konsultasi', 'icon' => 'calendar', 'route' => 'admin.schedules.index'], // was calendar-days
         ['label' => 'Profil Petugas', 'icon' => 'user-circle', 'route' => 'admin.profile'],
     ];
 
